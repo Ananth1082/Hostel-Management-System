@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Environment variables (keep secrets private)
+.env
+.env.*
+!.env.example
+
+# Build outputs & logs
+dist/
+build/
+*.log
