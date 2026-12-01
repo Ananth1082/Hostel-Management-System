@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import H3 from "../Typography/H3";
 import H2 from "../Typography/H2";
 import { Room } from "@/Types/Room";
-import RoomInfo from "./RoomInfo";
+import RoomInfo from "./Roominfo";
 
 export default function RoomsLayout() {
   const [floor, setFloor] = useState<number>(1);
