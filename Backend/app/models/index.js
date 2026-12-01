@@ -34,53 +34,77 @@ db.roomservice = require("../models/roomservice.model.js")(
   Sequelize
 );
 db.room_user = require("../models/room_users.model.js")(sequelize, Sequelize);
+
 /**** Associations ****/
 
-//user-role relationship
+// user-role relationship
 db.role.belongsToMany(db.user, {
   through: "user_roles",
+  foreignKey: "roleId",
+  otherKey: "userId",
 });
 db.user.belongsToMany(db.role, {
   through: "user_roles",
+  foreignKey: "userId",
+  otherKey: "roleId",
 });
 
-//room-user relationship
+// room-user relationship
 db.room.belongsToMany(db.user, {
   through: "room_user",
+  foreignKey: "roomId",
+  otherKey: "userId",
+});
+db.user.belongsToMany(db.room, {
+  through: "room_user",
+  foreignKey: "userId",
+  otherKey: "roomId",
 });
 db.user.hasOne(db.room);
 
-//coupon-user relationship
+// coupon-user relationship
 db.user.hasOne(db.coupon, {
   foreignKey: "userId",
 });
-db.coupon.belongsTo(db.user);
+db.coupon.belongsTo(db.user, {
+  foreignKey: "userId",
+});
 
-//coupon-ticket relationship
+// coupon-ticket relationship
 db.coupon.hasMany(db.ticket, {
   foreignKey: "couponCode",
 });
-db.ticket.belongsTo(db.coupon);
+db.ticket.belongsTo(db.coupon, {
+  foreignKey: "couponCode",
+});
 
-//leave-user relationship
-db.leave.belongsTo(db.user);
+// leave-user relationship
+db.leave.belongsTo(db.user, {
+  foreignKey: "userId",
+});
 db.user.hasMany(db.leave, {
   foreignKey: "userId",
 });
 
-//attendance-user relationship
-db.attendance.belongsTo(db.user);
+// attendance-user relationship
+db.attendance.belongsTo(db.user, {
+  foreignKey: "userId",
+});
 db.user.hasMany(db.attendance, {
   foreignKey: "userId",
 });
 
-//roomservice-user-room relationship
-db.roomservice.belongsTo(db.user);
+// roomservice-user-room relationship
+db.roomservice.belongsTo(db.user, {
+  foreignKey: "userId",
+});
 db.user.hasMany(db.roomservice, {
   foreignKey: "userId",
   onDelete: "CASCADE",
 });
-db.roomservice.belongsTo(db.room);
+db.roomservice.belongsTo(db.room, {
+  foreignKey: "roomId",
+});
 db.room.hasMany(db.roomservice, {
   foreignKey: "roomId",
   onDelete: "CASCADE",
@@ -92,4 +116,5 @@ db.ROLES = ["user", "admin", "mess-admin", "clean-admin"];
 db.MEALS = ["Breakfast", "Lunch", "Tea", "Dinner"];
 db.LEAVETYPE = ["Casual", "Regular", "End of Semester", "Medical", "Others"];
 db.ROOMTYPE = ["Single-Non-Ac", "Double-Non-Ac", "Single-AC", "Double-AC"];
+
 module.exports = db;
