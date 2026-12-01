@@ -25,3 +25,7 @@
 - **Automated Tests:** 0
 - **Versioned DB Migrations:** 0
 - **Dependency Audit:** 16 vulnerabilities in `Backend`, 32 in `Frontend`
+
+
+git add docs/baseline-audit.md
+git commit -m "docs: add v1.0 baseline system audit and technical debt analysis"
