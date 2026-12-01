@@ -1,3 +1,4 @@
+require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const bodyParser = require("body-parser");
@@ -5,14 +6,14 @@ const bodyParser = require("body-parser");
 const app = express();
 const { init, dependantData } = require("./PopulateDB/init");
 var corsOptions = {
-  origin: "http://localhost:5173",
+  origin: process.env.CORS_ORIGIN || "http://localhost:5173",
 };
 
 app.use(cors(corsOptions));
 
 // parse requests of content-type - application/json
 app.use(express.json());
-//parse requests of content type - raw
+// parse requests of content-type - raw
 app.use(bodyParser.raw());
 // parse requests of content-type - application/x-www-form-urlencoded
 app.use(express.urlencoded({ extended: true }));
@@ -24,17 +25,10 @@ app.get("/", (req, res) => {
 
 const db = require("./app/models");
 
-// Remove changes from the database
-db.sequelize.sync({ force: true }).then(() => {
-  console.log("Drop and Resync Db");
-  init();
+// Keep existing data and sync tables safely
+db.sequelize.sync().then(() => {
+  console.log("Database synced safely");
 });
-
-//Save changes to the database
-// db.sequelize.sync().then(() => {
-//   // dependantData();
-//   console.log("Resync Db");
-// });;
 
 // routes
 require("./app/routes/auth.routes")(app);
@@ -51,5 +45,3 @@ const PORT = process.env.PORT || 8080;
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}.`);
 });
-
-// function to get test users

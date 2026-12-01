@@ -5,87 +5,103 @@ const Role = db.role;
 const User = db.user;
 const Room = db.room;
 const Menu = db.menu;
-const Notification = db.notification
+const Notification = db.notification;
 const { userList } = require("./users");
 const { roleList } = require("./roles");
 const { roomList } = require("./room");
 const { menuList } = require("./menu");
 const { notificationList } = require("./notifications");
 
+async function generateRoles() {
+  for (const role of roleList) {
+    await Role.findOrCreate({
+      where: { id: role.id },
+      defaults: {
+        id: role.id,
+        name: role.name,
+      },
+    });
+  }
+  console.log("Roles initialized");
+}
+
+async function generateUsers() {
+  for (const userItem of userList) {
+    const [createdUser, created] = await User.findOrCreate({
+      where: { id: userItem.usn },
+      defaults: {
+        id: userItem.usn,
+        username: userItem.username,
+        email: userItem.email,
+        password: bcrypt.hashSync(userItem.password, 8),
+      },
+    });
+
+    if (created && createdUser) {
+      if (Array.isArray(userItem.roles) && userItem.roles.length > 0) {
+        const roles = await Role.findAll({
+          where: {
+            name: {
+              [Op.or]: userItem.roles,
+            },
+          },
+        });
+        await createdUser.setRoles(roles);
+      } else {
+        await createdUser.setRoles([1]);
+      }
+    }
+  }
+  console.log("Users initialized");
+}
+
+async function generateRooms() {
+  for (const room of roomList) {
+    await Room.findOrCreate({
+      where: { id: room.id },
+      defaults: {
+        id: room.id,
+        capacity: room.capacity,
+        type: room.type,
+        block: room.block,
+      },
+    });
+  }
+  console.log("Rooms initialized");
+}
+
+async function generateMenu() {
+  for (const menu of menuList) {
+    await Menu.findOrCreate({
+      where: {
+        name: menu.name || "",
+      },
+      defaults: menu,
+    });
+  }
+  console.log("Menu initialized");
+}
+
+async function generateNotification() {
+  for (const note of notificationList) {
+    await Notification.findOrCreate({
+      where: {
+        title: note.title || "",
+      },
+      defaults: note,
+    });
+  }
+  console.log("Notifications initialized");
+}
 
 exports.init = async () => {
-  // Initialize the app
-  genrateRoles();
-  console.log("Users are added");
-  genrateUsers();
-  console.log("Roles are added");
-  generateRooms();
-  console.log("Rooms are added");
-  generateMenu();
-  console.log("Notification to be added");
+  await generateRoles();
+  await generateUsers();
+  await generateRooms();
+  await generateMenu();
+  await generateNotification();
 };
 
-exports.dependantData = async ()=>{
-  generateNotification();
-}
-const genrateUsers=  ()=> {
- userList.forEach((user) => {
-    User.create({
-      id: user.usn,
-      username: user.username,
-      email: user.email,
-      password: bcrypt.hashSync(user.password, 8),
-    }).then((user) => {
-      if (user) {
-        if (user.roles) {
-          Role.findAll({
-            where: {
-              name: {
-                [Op.or]: user.roles,
-              },
-            },
-          }).then((roles) => {
-            user.setRoles(roles).then(() => {
-              console.log("User roles are added");
-            });
-          });
-        } else {
-          user.setRoles([1]).then(() => {
-            console.log("User roles are added");
-          });
-        }
-      }
-    });
-  });
-}
-function genrateRoles() {
-  roleList.forEach((role) => {
-    Role.create({
-      id: role.id,
-      name: role.name,
-    });
-  });
-}
-
-function generateRooms() {
-  roomList.forEach((room) => {
-    Room.create({
-      id: room.id,
-      capacity: room.capacity,
-      type: room.type,
-      block: room.block,
-    });
-  });
-}
-
-function generateMenu() {
-  menuList.forEach((menu) => {
-    Menu.create(menu);
-  });
-}
-
-function generateNotification(){
-  notificationList.forEach((note)=>{
-    Notification.create(note)
-  })
-}
+exports.dependantData = async () => {
+  await generateNotification();
+};
