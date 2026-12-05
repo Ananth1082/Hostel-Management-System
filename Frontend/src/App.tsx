@@ -11,17 +11,16 @@ import Page404 from "./Pages/Page404";
 import Layout from "./Layout";
 import { Services } from "./Pages/student/Services";
 import ServiceList from "./Pages/admin/clean-admin/serviceList";
-// import User from "./Pages/student/user";
 import UserRooms from "./Pages/student/Room";
+import BookBed from "./Pages/student/BookBed";
 import UserDashboard from "./Pages/admin/hostel-admin/user_dashboard";
-import { User } from "lucide-react";
-import ViewsTest from "./Pages/ViewsTest";
+
 function App() {
   return (
     <>
       <Layout>
         <Routes>
-          
+          <Route path="/" element={<Homepage />} />
           <Route path="404" element={<Page404 />} />
 
           <Route path="auth" element={<Authenticate />}>
@@ -31,9 +30,9 @@ function App() {
           <Route path="/user">
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="rooms" element={<UserRooms />} />
+            <Route path="book-bed" element={<BookBed />} />
             <Route path="meals" element={<Meals />} />
             <Route path="services" element={<Services />} />
-            {/* <Route path="user-info" element={<User />} /> */}
           </Route>
           <Route path="/mess-admin">
             <Route path="dashboard" element={<CouponsList />} />
@@ -41,7 +40,7 @@ function App() {
           <Route path="/clean-admin">
             <Route path="dashboard" element={<ServiceList />} />
           </Route>
-          <Route path="/hostel-admin" >
+          <Route path="/hostel-admin">
             <Route path="dashboard" element={<UserDashboard />} />
             <Route path="rooms" element={<Rooms />} />
           </Route>
