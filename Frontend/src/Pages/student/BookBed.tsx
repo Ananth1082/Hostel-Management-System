@@ -26,6 +26,31 @@ interface RoomItem {
   status?: "Available" | "Partially occupied" | "Occupied";
 }
 
+interface BookingRow {
+  reference: string;
+  bedLabel: string | null;
+  createdAt: string;
+  status: "Pending" | "Approved" | "Rejected" | "Cancelled";
+}
+
+const BOOKING_BADGE: Record<BookingRow["status"], string> = {
+  Approved: "bg-emerald-100/80 text-emerald-800",
+  Pending: "bg-amber-100/80 text-amber-800",
+  Rejected: "bg-rose-100/80 text-rose-800",
+  Cancelled: "bg-slate-200 text-slate-600",
+};
+
+/** The design prints "14 Aug 2026". */
+function formatBookingDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "-";
+  return d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -45,7 +70,10 @@ export default function BookBed() {
   const [selectedBedNumber, setSelectedBedNumber] = useState<number | null>(
     null
   );
-  const [studentId, setStudentId] = useState<string>(() => {
+  // Read once from the session and never editable. This used to be a text
+  // box the student filled in, which let anyone book a bed under another
+  // student's ID.
+  const studentId = useMemo<string>(() => {
     try {
       const raw = localStorage.getItem("user");
       if (!raw) return "";
@@ -54,14 +82,34 @@ export default function BookBed() {
     } catch {
       return "";
     }
-  });
+  }, []);
   const [academicYear, setAcademicYear] = useState<string>("2026/2027");
   const [semester, setSemester] = useState<string>("First Semester");
+
+  const [bookings, setBookings] = useState<BookingRow[]>([]);
 
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
   } | null>(null);
+
+  // The design's third section. It was never built, so a student had no way
+  // to see what they had already requested from this screen.
+  const fetchBookings = useCallback(async () => {
+    if (!studentId) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/booking/user/${studentId}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setBookings(Array.isArray(data) ? data : []);
+    } catch {
+      // The table is secondary to booking; a failure here must not block it.
+    }
+  }, [studentId]);
+
+  useEffect(() => {
+    fetchBookings();
+  }, [fetchBookings]);
 
   const fetchRooms = useCallback(async () => {
     try {
@@ -165,11 +213,10 @@ export default function BookBed() {
       return;
     }
 
-    if (!studentId.trim()) {
+    if (!studentId) {
       setFeedback({
         type: "error",
-        message:
-          "Please enter your Student ID (for example, NNM22CS049) to book a bed.",
+        message: "Sign in before booking a bed.",
       });
       return;
     }
@@ -189,7 +236,7 @@ export default function BookBed() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           roomId: Number(activeRoom.id),
-          userId: studentId.trim(),
+          userId: studentId,
           bedNumber: selectedBedNumber,
           academicYear,
           semester,
@@ -204,10 +251,10 @@ export default function BookBed() {
 
       setFeedback({
         type: "success",
-        message: `Bed ${selectedBedNumber ?? ""} in Room ${activeRoom.block}-${activeRoom.id} has been booked for ${studentId.trim()} (${semester}, ${academicYear}).`,
+        message: `Bed ${selectedBedNumber ?? ""} in Room ${activeRoom.block}-${activeRoom.id} has been booked for ${studentId} (${semester}, ${academicYear}).`,
       });
 
-      await fetchRooms();
+      await Promise.all([fetchRooms(), fetchBookings()]);
     } catch (err) {
       setFeedback({
         type: "error",
@@ -464,12 +511,6 @@ export default function BookBed() {
                       {selectedBedNumber ? `Bed ${selectedBedNumber}` : "—"}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Hostel Fee</span>
-                    <span className="font-semibold text-slate-900">
-                      GH₵ 2,400.00
-                    </span>
-                  </div>
                 </div>
               ) : (
                 <p className="mt-3 text-xs text-slate-500">
@@ -480,18 +521,10 @@ export default function BookBed() {
               <div className="mt-4 space-y-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700">
-                    Student ID / USN
+                    Booking for
                   </label>
-                  <input
-                    type="text"
-                    value={studentId}
-                    onChange={(e) => setStudentId(e.target.value)}
-                    placeholder="e.g. NNM22CS049"
-                    className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs text-slate-800 focus:border-[#122e56] focus:outline-none"
-                  />
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    Tip: Unassigned seeded IDs include NNM22CS049, NNM22CS091,
-                    NNM22CS030.
+                  <p className="mt-1 flex h-9 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800">
+                    {studentId || "Not signed in"}
                   </p>
                 </div>
 
@@ -540,6 +573,7 @@ export default function BookBed() {
                 type="submit"
                 disabled={
                   submitting ||
+                  !studentId ||
                   !activeRoom ||
                   (activeRoom.availableBeds ?? 0) === 0
                 }
@@ -548,6 +582,56 @@ export default function BookBed() {
                 {submitting ? "Confirming Booking..." : "Confirm Bed Booking"}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* My bookings -- the design's full-width third section. */}
+      {studentId && (
+        <div className="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-slate-900">
+            My bookings
+          </h2>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="w-[240px] pb-2.5 pr-4 font-medium">Reference</th>
+                  <th className="w-[260px] pb-2.5 pr-4 font-medium">Room and bed</th>
+                  <th className="w-[220px] pb-2.5 pr-4 font-medium">Date</th>
+                  <th className="pb-2.5 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {bookings.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-6 text-center text-slate-500">
+                      You have not requested a bed yet.
+                    </td>
+                  </tr>
+                )}
+                {bookings.map((b) => (
+                  <tr key={b.reference}>
+                    <td className="py-3 pr-4 font-medium text-slate-700">
+                      {b.reference}
+                    </td>
+                    <td className="py-3 pr-4 text-slate-700">
+                      {b.bedLabel ?? "-"}
+                    </td>
+                    <td className="py-3 pr-4 text-slate-700">
+                      {formatBookingDate(b.createdAt)}
+                    </td>
+                    <td className="py-3">
+                      <span
+                        className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-[11px] font-semibold ${BOOKING_BADGE[b.status]}`}
+                      >
+                        {b.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

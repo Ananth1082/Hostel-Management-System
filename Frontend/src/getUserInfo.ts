@@ -8,7 +8,7 @@ interface UserInfo {
 export function getUserInfo(navigate: NavigateFunction): UserInfo {
   const userStr = localStorage.getItem("user");
   if (!userStr) {
-    navigate("/404");
+    navigate("/auth/signin");
     throw new Error("No signed-in user was found.");
   }
 
@@ -21,7 +21,7 @@ export function getUserInfo(navigate: NavigateFunction): UserInfo {
     !("username" in user) ||
     typeof user.username !== "string"
   ) {
-    navigate("/404");
+    navigate("/auth/signin");
     throw new Error("The stored user data is invalid.");
   }
 

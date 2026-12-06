@@ -23,11 +23,21 @@ interface UserProfile {
   level?: string;
 }
 
-interface RoomServiceItem {
-  id: number;
-  roomId: number;
-  userId: string;
-  date: string;
+interface MaintenanceItem {
+  reference: string;
+  title: string | null;
+  description: string;
+  category: string;
+  status: "Open" | "In Progress" | "Resolved" | "Cancelled";
+  roomLabel: string | null;
+  createdAt: string;
+}
+
+interface FeeSummary {
+  totalFee: number;
+  amountPaid: number;
+  balance: number;
+  percentPaid: number;
 }
 
 interface NotificationItem {
@@ -40,13 +50,6 @@ interface NotificationItem {
 
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8080";
-
-const ROOM_FEE_BY_CAPACITY: Record<number, number> = {
-  1: 6500,
-  2: 5200,
-  3: 4800,
-  4: 4800,
-};
 
 function getInitialUserId(): string {
   try {
@@ -62,43 +65,17 @@ function getInitialUserId(): string {
 export function Dashboard() {
   const navigate = useNavigate();
 
-  const [studentId, setStudentId] = useState<string>(() => getInitialUserId());
+  // Whoever is signed in, and nobody else. This used to fall back to
+  // GET /api/admin/allUsers and adopt the first account in the list, so a
+  // signed-out visitor was shown a real student's dashboard.
+  const studentId = useMemo<string>(() => getInitialUserId(), []);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [rooms, setRooms] = useState<RoomItem[]>([]);
-  const [serviceRequests, setServiceRequests] = useState<RoomServiceItem[]>([]);
+  const [maintenance, setMaintenance] = useState<MaintenanceItem[]>([]);
+  const [fees, setFees] = useState<FeeSummary | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Resolve a real student from the database when no user is saved in localStorage
-  useEffect(() => {
-    if (studentId) return;
-    let isMounted = true;
-
-    async function resolveStudentFromDb() {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/admin/allUsers`);
-        if (!res.ok) return;
-        const data = await res.json();
-        const users: UserProfile[] = Array.isArray(data?.users)
-          ? data.users
-          : Array.isArray(data)
-          ? data
-          : [];
-
-        if (isMounted && users.length > 0) {
-          setStudentId(String(users[0].id));
-        }
-      } catch (err) {
-        console.error("Failed to fetch initial student:", err);
-      }
-    }
-
-    resolveStudentFromDb();
-    return () => {
-      isMounted = false;
-    };
-  }, [studentId]);
 
   // Fetch live dashboard data for the active student
   useEffect(() => {
@@ -109,10 +86,7 @@ export function Dashboard() {
       setError(null);
 
       try {
-        const [roomsRes, servicesRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/room`),
-          fetch(`${API_BASE_URL}/clean-admin/roomservice`),
-        ]);
+        const roomsRes = await fetch(`${API_BASE_URL}/room`);
 
         if (roomsRes.ok) {
           const roomData = await roomsRes.json();
@@ -121,25 +95,28 @@ export function Dashboard() {
           }
         }
 
-        if (servicesRes.ok) {
-          const serviceData = await servicesRes.json();
-          const list: RoomServiceItem[] = Array.isArray(
-            serviceData?.roomServices
-          )
-            ? serviceData.roomServices
-            : Array.isArray(serviceData)
-            ? serviceData
-            : [];
-          if (isMounted) {
-            setServiceRequests(list);
-          }
-        }
-
         if (studentId) {
-          const [userRes, notifRes] = await Promise.all([
+          const [userRes, notifRes, maintRes, feeRes] = await Promise.all([
             fetch(`${API_BASE_URL}/api/get/user/${studentId}`),
             fetch(`${API_BASE_URL}/notification/get/${studentId}`),
+            // The real maintenance feed. This card used to read
+            // /clean-admin/roomservice -- cleaning bookings -- and invent a
+            // status from the date, so it never showed a maintenance request.
+            fetch(`${API_BASE_URL}/maintenance/user/${studentId}`),
+            // Real fees, rather than a hardcoded price list with paid
+            // assumed to be two thirds of it.
+            fetch(`${API_BASE_URL}/fees/user/${studentId}`),
           ]);
+
+          if (maintRes.ok) {
+            const list = await maintRes.json();
+            if (isMounted) setMaintenance(Array.isArray(list) ? list : []);
+          }
+
+          if (feeRes.ok) {
+            const feeData = await feeRes.json();
+            if (isMounted) setFees(feeData);
+          }
 
           if (userRes.ok) {
             const userData = await userRes.json();
@@ -206,69 +183,40 @@ export function Dashboard() {
     return null;
   }, [rooms, studentId]);
 
-  const feeSummary = useMemo(() => {
-    if (!allocation) {
-      return {
-        paidAmount: 0,
-        balanceAmount: 0,
-        paidPercentage: 0,
-      };
-    }
+  // Straight from /fees/user/:userId. A student with nothing billed gets
+  // zeroes rather than a guess.
+  const feeSummary = useMemo(
+    () => ({
+      paidAmount: fees?.amountPaid ?? 0,
+      balanceAmount: fees?.balance ?? 0,
+      paidPercentage: Math.min(100, Math.max(0, fees?.percentPaid ?? 0)),
+    }),
+    [fees]
+  );
 
-    const totalFee = ROOM_FEE_BY_CAPACITY[allocation.capacity] ?? 4800;
-    const paidAmount = Math.round((totalFee * 2) / 3);
-    const balanceAmount = totalFee - paidAmount;
-    const paidPercentage =
-      totalFee > 0 ? Math.round((paidAmount / totalFee) * 100) : 0;
+  // The design shows the three most recent, newest first. The API already
+  // orders them, and the status is the stored one rather than a guess.
+  const studentMaintenanceRequests = useMemo(
+    () =>
+      maintenance.slice(0, 3).map((req) => ({
+        id: req.reference,
+        // The design prints "Leaking tap (Plumbing)".
+        issue: `${req.title || req.description} (${req.category})`,
+        status: req.status,
+      })),
+    [maintenance]
+  );
 
-    return {
-      paidAmount,
-      balanceAmount,
-      paidPercentage,
-    };
-  }, [allocation]);
-
-  const studentMaintenanceRequests = useMemo(() => {
-    if (!studentId) return [];
-
-    return serviceRequests
-      .filter(
-        (req) =>
-          String(req.userId) === String(studentId) ||
-          (allocation && Number(req.roomId) === Number(allocation.roomId))
-      )
-      .slice(0, 5)
-      .map((req) => {
-        const reqDate = new Date(req.date);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        let status: "In Progress" | "Resolved" | "Open" = "Open";
-        if (!Number.isNaN(reqDate.getTime())) {
-          if (reqDate < today) {
-            status = "Resolved";
-          } else if (reqDate.toDateString() === today.toDateString()) {
-            status = "In Progress";
-          }
-        }
-
-        return {
-          id: `SR-${String(req.id).padStart(4, "0")}`,
-          issue: `Room ${req.roomId} service (${req.date})`,
-          status,
-        };
-      });
-  }, [serviceRequests, studentId, allocation]);
-
-  const getStatusBadgeClasses = (
-    status: "In Progress" | "Resolved" | "Open"
-  ) => {
+  const getStatusBadgeClasses = (status: MaintenanceItem["status"]) => {
     switch (status) {
       case "In Progress":
         return "bg-amber-100/80 text-amber-800";
       case "Resolved":
         return "bg-emerald-100/80 text-emerald-800";
+      case "Cancelled":
+        return "bg-slate-200 text-slate-600";
       case "Open":
+      default:
         return "bg-rose-100/80 text-rose-800";
     }
   };
@@ -315,7 +263,9 @@ export function Dashboard() {
             </>
           ) : (
             <p className="mt-3 text-xs text-slate-500">
-              No student profile found in database.
+              {studentId
+                ? "No student profile found in database."
+                : "Sign in to see your hostel summary."}
             </p>
           )}
         </div>
@@ -408,7 +358,7 @@ export function Dashboard() {
 
           {studentMaintenanceRequests.length === 0 ? (
             <p className="mt-4 text-xs text-slate-500">
-              No maintenance requests found for this student.
+              You have not reported anything yet.
             </p>
           ) : (
             <div className="mt-4 overflow-x-auto">
@@ -445,7 +395,7 @@ export function Dashboard() {
 
           <button
             type="button"
-            onClick={() => navigate("/user/services")}
+            onClick={() => navigate("/user/maintenance")}
             className="mt-4 inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50"
           >
             Report a problem

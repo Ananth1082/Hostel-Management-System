@@ -11,7 +11,7 @@ export default function ViewsTest() {
   useEffect(() => {
     const userString = localStorage.getItem("user");
     if (!userString) {
-      navigate("/404");
+      navigate("/auth/signin");
       return;
     }
 
@@ -20,12 +20,12 @@ export default function ViewsTest() {
       user = JSON.parse(userString) as StoredUser;
     } catch (error) {
       console.error("Could not read the stored user:", error);
-      navigate("/404");
+      navigate("/auth/signin");
       return;
     }
 
     if (!user.accessToken) {
-      navigate("/404");
+      navigate("/auth/signin");
       return;
     }
 
@@ -33,11 +33,11 @@ export default function ViewsTest() {
       headers: { "x-access-token": user.accessToken },
     })
       .then((response) => {
-        if (!response.ok) navigate("/404");
+        if (!response.ok) navigate("/auth/signin");
       })
       .catch((error: unknown) => {
         console.error("Could not verify the session:", error);
-        navigate("/404");
+        navigate("/auth/signin");
       });
   }, [navigate]);
 
