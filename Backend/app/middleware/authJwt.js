@@ -1,113 +1,61 @@
 const jwt = require("jsonwebtoken");
 const config = require("../config/auth.config.js");
-const db = require("../models");
-const User = db.user;
+const prisma = require("../prisma");
 
-verifyToken = (req, res, next) => {
-  let token = req.headers["x-access-token"];
+const verifyToken = (req, res, next) => {
+  const token = req.headers["x-access-token"];
 
   if (!token) {
-    return res.status(403).send({
-      message: "No token provided!"
-    });
+    return res.status(403).send({ message: "No token provided!" });
   }
 
-  jwt.verify(token,
-            config.secret,
-            (err, decoded) => {
-              if (err) {
-                return res.status(401).send({
-                  message: "Unauthorized!",
-                });
-              }
-              req.userId = decoded.id;
-              next();
-            });
-};
-
-isAdmin = (req, res, next) => {
-  User.findByPk(req.userId).then(user => {
-    user.getRoles().then(roles => {
-      for (let i = 0; i < roles.length; i++) {
-        if (roles[i].name === "admin") {
-          next();
-          return;
-        }
-      }
-
-      res.status(403).send({
-        message: "Require Admin Role!"
-      });
-      return;
-    });
+  jwt.verify(token, config.secret, (err, decoded) => {
+    if (err) {
+      return res.status(401).send({ message: "Unauthorized!" });
+    }
+    req.userId = decoded.id;
+    next();
   });
 };
 
-
-isMessAdmin = (req, res, next) => {
-  User.findByPk(req.userId).then(user => {
-    user.getRoles().then(roles => {
-      for (let i = 0; i < roles.length; i++) {
-        if (roles[i].name === "mess-admin") {
-          next();
-          return;
-        }
-      }
-
-      res.status(403).send({
-        message: "Require Mess admin Role!"
-      });
-    });
+/** Role names held by req.userId, e.g. ["user", "admin"]. */
+async function roleNamesFor(userId) {
+  const links = await prisma.userRole.findMany({
+    where: { userId },
+    include: { role: { select: { name: true } } },
   });
-};
-isCleanAdmin = (req, res, next) => {
-  User.findByPk(req.userId).then(user => {
-    user.getRoles().then(roles => {
-      for (let i = 0; i < roles.length; i++) {
-        if (roles[i].name === "clean-admin") {
-          next();
-          return;
-        }
+  return links.map((link) => link.role && link.role.name).filter(Boolean);
+}
+
+/**
+ * Builds a guard that lets the request through when the caller holds any of
+ * `allowed`. The Sequelize version would throw an unhandled rejection if the
+ * token referenced a deleted user; this answers 403 instead.
+ */
+function requireRoles(allowed, message) {
+  return async (req, res, next) => {
+    try {
+      const names = await roleNamesFor(req.userId);
+      if (names.some((name) => allowed.includes(name))) {
+        return next();
       }
-
-      res.status(403).send({
-        message: "Require Mess admin Role!"
-      });
-    });
-  });
-};
-
-isIncharge = (req, res, next) => {
-  User.findByPk(req.userId).then(user => {
-    user.getRoles().then(roles => {
-      for (let i = 0; i < roles.length; i++) {
-        if (roles[i].name === "admin") {
-          next();
-          return;
-        }
-
-        if (roles[i].name === "mess-admin") {
-          next();
-          return;
-        }
-        if (roles[i].name === "clean-admin") {
-          next();
-          return;
-        }
-      }
-
-      res.status(403).send({
-        message: "Require In-charge role!"
-      });
-    });
-  });
-};
+      return res.status(403).send({ message });
+    } catch (error) {
+      console.error("Error checking roles:", error);
+      return res.status(500).send({ message: "Failed to verify role" });
+    }
+  };
+}
 
 const authJwt = {
-  verifyToken: verifyToken,
-  isAdmin: isAdmin,
-  isMessAdmin: isMessAdmin,
-  isCleanAdmin: isCleanAdmin,
-  isIncharge: isIncharge,
+  verifyToken,
+  isAdmin: requireRoles(["admin"], "Require Admin Role!"),
+  isMessAdmin: requireRoles(["mess-admin"], "Require Mess admin Role!"),
+  isCleanAdmin: requireRoles(["clean-admin"], "Require Clean admin Role!"),
+  isIncharge: requireRoles(
+    ["admin", "mess-admin", "clean-admin"],
+    "Require In-charge role!"
+  ),
 };
+
 module.exports = authJwt;

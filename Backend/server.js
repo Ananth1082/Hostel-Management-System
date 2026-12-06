@@ -1,11 +1,15 @@
 require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
 const bodyParser = require("body-parser");
 
+const prisma = require("./app/prisma");
+const { init } = require("./PopulateDB/init");
+
 const app = express();
-const { init, dependantData } = require("./PopulateDB/init");
-var corsOptions = {
+
+const corsOptions = {
   origin: process.env.CORS_ORIGIN || "http://localhost:5173",
 };
 
@@ -20,14 +24,17 @@ app.use(express.urlencoded({ extended: true }));
 
 // simple route
 app.get("/", (req, res) => {
-  res.json({ message: "Welcome to bezkoder application." });
+  res.json({ message: "Hostel Management System API." });
 });
 
-const db = require("./app/models");
-
-// Keep existing data and sync tables safely
-db.sequelize.sync().then(() => {
-  console.log("Database synced safely");
+// Liveness probe that proves the database is reachable, not just that Node is.
+app.get("/health", async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: "ok", database: "up" });
+  } catch (error) {
+    res.status(503).json({ status: "degraded", database: "down" });
+  }
 });
 
 // routes
@@ -39,9 +46,59 @@ require("./app/routes/coupon.routes")(app);
 require("./app/routes/attendance.routes")(app);
 require("./app/routes/notification.routes")(app);
 require("./app/routes/roomservice.routes")(app);
+require("./app/routes/booking.routes")(app);
+require("./app/routes/maintenance.routes")(app);
+require("./app/routes/admin.routes")(app);
 
-// set port, listen for requests
 const PORT = process.env.PORT || 8080;
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}.`);
-});
+
+/**
+ * Schema changes are applied by Prisma Migrate, not at boot:
+ *
+ *   npx prisma migrate dev     (development)
+ *   npx prisma migrate deploy  (production)
+ *
+ * This replaces Sequelize's `db.sequelize.sync()`, which created missing
+ * tables but silently never altered existing ones.
+ */
+async function start() {
+  try {
+    await prisma.$connect();
+    console.log("Database connected");
+  } catch (error) {
+    console.error(
+      "Database connection failed. Check DATABASE_URL in Backend/.env and " +
+        "that Postgres is running."
+    );
+    console.error(error.message);
+    process.exit(1);
+  }
+
+  // Opt-in: seeds roles, users, rooms, beds and the menu. Idempotent.
+  if (process.env.SEED_ON_START === "true") {
+    try {
+      await init();
+      console.log("Seed data initialized");
+    } catch (error) {
+      // A seeding failure should not stop the API from serving.
+      console.error("Seeding failed:", error.message);
+    }
+  }
+
+  const server = app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}.`);
+  });
+
+  const shutdown = async (signal) => {
+    console.log(`\n${signal} received, shutting down.`);
+    server.close(async () => {
+      await prisma.$disconnect();
+      process.exit(0);
+    });
+  };
+
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+}
+
+start();

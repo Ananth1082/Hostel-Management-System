@@ -1,11 +1,32 @@
-const { where } = require("sequelize");
-const db = require("../models"); // Import the Room model
-const Menu = db.menu;
+const prisma = require("../prisma");
+const { MEALS, DAYS, MESS_TYPES } = require("../constants");
+
+/**
+ * (time, day, mess_type) is the composite primary key. All three are required
+ * to address a row, and all three are identifier-safe enum values, so they
+ * need no translation between the API and Prisma.
+ */
+function buildKey(body = {}) {
+  const { time, day, mess_type } = body;
+
+  if (!MEALS.includes(time)) {
+    return { error: `time must be one of: ${MEALS.join(", ")}` };
+  }
+  if (!DAYS.includes(day)) {
+    return { error: `day must be one of: ${DAYS.join(", ")}` };
+  }
+  if (!MESS_TYPES.includes(mess_type)) {
+    return { error: `mess_type must be one of: ${MESS_TYPES.join(", ")}` };
+  }
+
+  return { key: { time, day, mess_type } };
+}
 
 exports.getAllMenus = async (req, res) => {
   try {
-    const menus = await Menu.findAll();
-
+    const menus = await prisma.menu.findMany({
+      orderBy: [{ mess_type: "asc" }, { day: "asc" }, { time: "asc" }],
+    });
     res.json(menus);
   } catch (error) {
     console.error("Error fetching menu details: ", error);
@@ -15,9 +36,15 @@ exports.getAllMenus = async (req, res) => {
 
 exports.getMenuByDayTime = async (req, res) => {
   try {
-    const info = req.body;
+    const { time, day, mess_type } = req.body;
 
-    const menu_item = await Menu.findOne({ where: info });
+    // Any subset is allowed here; this endpoint is a lookup, not a key.
+    const where = {};
+    if (time) where.time = time;
+    if (day) where.day = day;
+    if (mess_type) where.mess_type = mess_type;
+
+    const menu_item = await prisma.menu.findFirst({ where });
     res.json(menu_item);
   } catch (error) {
     console.error("Error fetching menu item ", error);
@@ -27,19 +54,25 @@ exports.getMenuByDayTime = async (req, res) => {
 
 exports.createMenuItem = async (req, res) => {
   try {
-    const { time, day, mess_type, description } = req.body;
-    const existingMenuitem = await Menu.findOne({
-      where: { time: time, day: day, mess_type: mess_type },
+    const { key, error: keyError } = buildKey(req.body);
+    if (keyError) {
+      return res.status(400).json({ error: keyError });
+    }
+    if (!req.body.description) {
+      return res.status(400).json({ error: "description is required" });
+    }
+
+    const existingMenuitem = await prisma.menu.findUnique({
+      where: { time_day_mess_type: key },
     });
     if (existingMenuitem) {
       return res.status(400).json({ error: "Menu item already exists" });
     }
-    const newMenuItem = await Menu.create({
-      time: time,
-      day: day,
-      mess_type: mess_type,
-      description: description,
+
+    const newMenuItem = await prisma.menu.create({
+      data: { ...key, description: req.body.description },
     });
+
     res
       .status(201)
       .json({ message: "Menu item created successfully", menu: newMenuItem });
@@ -51,24 +84,18 @@ exports.createMenuItem = async (req, res) => {
 
 exports.deleteMenuItem = async (req, res) => {
   try {
-    // Extract room ID from request parameters
-    const keyinfo = req.body;
-
-    // Find the room by ID
-    const menu_item = await Menu.findOne({ where: keyinfo });
-
-    // If menu_item is not found, send a 404 status code with an error message
-    if (!menu_item) {
-      return res.status(404).json({ error: "menu item not found" });
+    const { key, error: keyError } = buildKey(req.body);
+    if (keyError) {
+      return res.status(400).json({ error: keyError });
     }
 
-    // Delete the menu_item
-    await menu_item.destroy();
+    await prisma.menu.delete({ where: { time_day_mess_type: key } });
 
-    // Send success response
     res.json({ message: "Menu item deleted successfully" });
   } catch (error) {
-    // If an error occurs, send a 500 status code with an error message
+    if (error.code === "P2025") {
+      return res.status(404).json({ error: "menu item not found" });
+    }
     console.error("Error deleting menu item:", error);
     res.status(500).json({ error: "Failed to delete menu item" });
   }
@@ -76,29 +103,33 @@ exports.deleteMenuItem = async (req, res) => {
 
 exports.updateMenuItem = async (req, res) => {
   try {
-    // Extract menu item details from request parameters
-    const { time, day, mess_type, new_description } = req.body;
-
-    // Find the menu item
-    const menu_item = await Menu.findOne({
-      where: { time: time, day: day, mess_type: mess_type },
-    });
-
-    // If menu_item is not found, send a 404 status code with an error message
-    if (!menu_item) {
-      return res.status(404).json({ error: "menu_item not found" });
+    const { key, error: keyError } = buildKey(req.body);
+    if (keyError) {
+      return res.status(400).json({ error: keyError });
     }
 
-    // Update menu item details
-    if (new_description) menu_item.description = new_description;
+    const { new_description } = req.body;
+    if (!new_description) {
+      // Matches the old behaviour: nothing to change, so just echo the row.
+      const menu_item = await prisma.menu.findUnique({
+        where: { time_day_mess_type: key },
+      });
+      if (!menu_item) {
+        return res.status(404).json({ error: "menu_item not found" });
+      }
+      return res.json({ message: "Menu item updated successfully", menu_item });
+    }
 
-    // Save the updated menu item
-    await menu_item.save();
+    const menu_item = await prisma.menu.update({
+      where: { time_day_mess_type: key },
+      data: { description: new_description },
+    });
 
-    // Send success response
     res.json({ message: "Menu item updated successfully", menu_item });
   } catch (error) {
-    // If an error occurs, send a 500 status code with an error message
+    if (error.code === "P2025") {
+      return res.status(404).json({ error: "menu_item not found" });
+    }
     console.error("Error updating menu item:", error);
     res.status(500).json({ error: "Failed to update menu" });
   }

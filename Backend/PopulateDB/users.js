@@ -1,5 +1,3 @@
-const { role } = require("../app/models");
-
 exports.userList = [
   {
     usn: "NNM22CS001",

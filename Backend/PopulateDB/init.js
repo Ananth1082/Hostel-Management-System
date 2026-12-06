@@ -1,71 +1,88 @@
 const bcrypt = require("bcryptjs");
-const { Op } = require("sequelize");
-const db = require("../app/models");
-const Role = db.role;
-const User = db.user;
-const Room = db.room;
-const Room_User = db.room_user;
-const Menu = db.menu;
-const Notification = db.notification;
+const prisma = require("../app/prisma");
+const { roomTypeToPrisma } = require("../app/Helper/enums");
+
 const { userList } = require("./users");
 const { roleList } = require("./roles");
 const { roomList } = require("./room");
 const { menuList } = require("./menu");
 const { notificationList } = require("./notifications");
+const { generateBeds } = require("./beds");
+const { generateBookings } = require("./bookings");
+const {
+  generateMaintenanceRequests,
+} = require("./maintenance");
+
+/**
+ * Seed data for local development.
+ *
+ * Every step is idempotent -- upsert or createMany/skipDuplicates -- so
+ * running this repeatedly is harmless and never overwrites data a developer
+ * has changed by hand.
+ */
 
 async function generateRoles() {
   for (const role of roleList) {
-    await Role.findOrCreate({
+    await prisma.role.upsert({
       where: { id: role.id },
-      defaults: {
-        id: role.id,
-        name: role.name,
-      },
+      create: { id: role.id, name: role.name },
+      update: {},
     });
   }
   console.log("Roles initialized");
 }
 
 async function generateUsers() {
+  const rolesByName = new Map(
+    (await prisma.role.findMany()).map((role) => [role.name, role.id])
+  );
+
   for (const userItem of userList) {
-    const [createdUser, created] = await User.findOrCreate({
+    const existing = await prisma.user.findUnique({
       where: { id: userItem.usn },
-      defaults: {
+      select: { id: true },
+    });
+    if (existing) continue;
+
+    const names =
+      Array.isArray(userItem.roles) && userItem.roles.length > 0
+        ? userItem.roles
+        : ["user"];
+
+    const roleIds = names
+      .map((name) => rolesByName.get(name))
+      .filter((id) => id !== undefined);
+
+    await prisma.user.create({
+      data: {
         id: userItem.usn,
         username: userItem.username,
         email: userItem.email,
+        // Seed passwords are hashed the same way signup hashes them.
         password: bcrypt.hashSync(userItem.password, 8),
+        roles: { create: roleIds.map((roleId) => ({ roleId })) },
       },
     });
-
-    if (created && createdUser) {
-      if (Array.isArray(userItem.roles) && userItem.roles.length > 0) {
-        const roles = await Role.findAll({
-          where: {
-            name: {
-              [Op.or]: userItem.roles,
-            },
-          },
-        });
-        await createdUser.setRoles(roles);
-      } else {
-        await createdUser.setRoles([1]);
-      }
-    }
   }
   console.log("Users initialized");
 }
 
 async function generateRooms() {
   for (const room of roomList) {
-    await Room.findOrCreate({
+    const type = roomTypeToPrisma(room.type);
+    if (!type) {
+      console.warn(`Skipping room ${room.id}: unknown type "${room.type}"`);
+      continue;
+    }
+    await prisma.room.upsert({
       where: { id: room.id },
-      defaults: {
+      create: {
         id: room.id,
         capacity: room.capacity,
-        type: room.type,
+        type,
         block: room.block,
       },
+      update: {},
     });
   }
   console.log("Rooms initialized");
@@ -90,43 +107,67 @@ async function generateRoomAssignments() {
   ];
 
   for (const item of sampleAssignments) {
-    const room = await Room.findByPk(item.roomId);
-    const user = await User.findByPk(item.userId);
+    const room = await prisma.room.findUnique({ where: { id: item.roomId } });
+    const user = await prisma.user.findUnique({
+      where: { id: item.userId },
+      select: { id: true },
+    });
     if (!room || !user) continue;
 
-    const existing = await Room_User.findOne({
+    // One room per student.
+    const existing = await prisma.roomUser.findFirst({
       where: { userId: item.userId },
     });
     if (existing) continue;
 
-    const count = await room.countUsers();
+    const count = await prisma.roomUser.count({ where: { roomId: room.id } });
     if (count < room.capacity) {
-      await room.addUser(user);
+      await prisma.roomUser.create({
+        data: { userId: item.userId, roomId: room.id },
+      });
     }
   }
   console.log("Sample room assignments initialized");
 }
 
 async function generateMenu() {
-  for (const menu of menuList) {
-    await Menu.findOrCreate({
-      where: {
-        name: menu.name || "",
-      },
-      defaults: menu,
-    });
-  }
+  // The Sequelize version keyed this on `menu.name`, a column the menu model
+  // never had, so every row collided on an undefined key. (time, day,
+  // mess_type) is the actual primary key.
+  await prisma.menu.createMany({ data: menuList, skipDuplicates: true });
   console.log("Menu initialized");
 }
 
 async function generateNotification() {
   for (const note of notificationList) {
-    await Notification.findOrCreate({
-      where: {
-        title: note.title || "",
-      },
-      defaults: note,
+    const existing = await prisma.notification.findFirst({
+      where: { title: note.title, recipientId: note.recipientId },
+      select: { id: true },
     });
+    if (existing) continue;
+
+    // senderId and recipientId are real foreign keys now, so skip any seed
+    // row that points at a user who was never created.
+    const [sender, recipient] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: note.senderId },
+        select: { id: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: note.recipientId },
+        select: { id: true },
+      }),
+    ]);
+    if (!sender || !recipient) {
+      console.warn(
+        `Skipping notification "${note.title}": ${
+          sender ? note.recipientId : note.senderId
+        } is not a seeded user`
+      );
+      continue;
+    }
+
+    await prisma.notification.create({ data: note });
   }
   console.log("Notifications initialized");
 }
@@ -136,6 +177,9 @@ exports.init = async () => {
   await generateUsers();
   await generateRooms();
   await generateRoomAssignments();
+  await generateBeds();
+  await generateBookings();
+  await generateMaintenanceRequests();
   await generateMenu();
   await generateNotification();
 };
