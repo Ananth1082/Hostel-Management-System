@@ -4,4 +4,4 @@ export default function Footer() {
           <p className="text-center">© 2024 HostelHub</p>
       </div>
     )
-};
+}

@@ -3,6 +3,8 @@ const { nextMaintenanceReference } = require("../Helper/bookingReference");
 const {
   maintenanceStatusToApi,
   maintenanceStatusToPrisma,
+  maintenanceCategoryToApi,
+  maintenanceCategoryToPrisma,
 } = require("../Helper/enums");
 const { MAINTENANCE_CATEGORIES, MAINTENANCE_STATUSES } = require("../constants");
 
@@ -20,11 +22,16 @@ function formatRequest(row) {
   const { user, room, ...plain } = row;
   const roomLabel = room ? `${room.block}-${room.id}` : null;
   const where = roomLabel ? `${roomLabel} ` : "";
+  const category = maintenanceCategoryToApi(plain.category);
+  // The admin table shows one "Issue" column. Prefer the title; rows created
+  // before the title column existed fall back to the description.
+  const headline = plain.title || plain.description;
   return {
     ...plain,
+    category,
     status: maintenanceStatusToApi(plain.status),
     roomLabel,
-    issue: `${plain.category}: ${where}${plain.description}`,
+    issue: `${category}: ${where}${headline}`,
     student: user || null,
   };
 }
@@ -79,12 +86,16 @@ exports.getRequestsForUser = async (req, res) => {
 // POST /maintenance  (a student raises an issue)
 exports.createRequest = async (req, res) => {
   try {
-    const { userId, roomId = null, category, description } = req.body;
+    const { userId, roomId = null, title, category, description } = req.body;
 
     if (!userId) {
       return res.status(400).json({ error: "userId is required" });
     }
-    if (!MAINTENANCE_CATEGORIES.includes(category)) {
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ error: "title is required" });
+    }
+    const prismaCategory = maintenanceCategoryToPrisma(category);
+    if (!prismaCategory) {
       return res.status(400).json({
         error: `category must be one of: ${MAINTENANCE_CATEGORIES.join(", ")}`,
       });
@@ -111,7 +122,8 @@ exports.createRequest = async (req, res) => {
             reference,
             userId: user.id,
             roomId: roomId === null || roomId === "" ? null : Number(roomId),
-            category,
+            title: String(title).trim(),
+            category: prismaCategory,
             description: String(description).trim(),
             status: "Open",
           },

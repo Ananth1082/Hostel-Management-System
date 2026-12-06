@@ -17,7 +17,6 @@ import {
   Home,
   Bed,
   Utensils,
-  UserRoundCog,
   WashingMachine,
   Users,
   LucideCookingPot,
@@ -29,17 +28,11 @@ import { ProfileAvatar } from "./hostel-admin/ProfileAvatar";
 export default function Header() {
   const navigate = useNavigate();
   const userStr = localStorage.getItem("user");
-  let user:any;
-  if (userStr == null) {
-    
-  } else {
-    user = JSON.parse(userStr);
-  }
+  const user = userStr
+    ? (JSON.parse(userStr) as { username?: string; roles?: string[] })
+    : null;
   const handleLogout = () => {
-    // Clear the user's authentication token or any other user-specific data
-    
-
-    // Navigate to the login page or any other desired route
+    localStorage.removeItem("user");
     navigate('/auth/signin');
   };
 
@@ -112,7 +105,7 @@ export default function Header() {
             <TooltipContent side="right">Services</TooltipContent>
           </Tooltip>
         </TooltipProvider>
-        {user?.roles.find((role:any,_:number)=>role=='ROLE_MESS-ADMIN')==='ROLE_MESS-ADMIN' ?
+        {user?.roles?.includes('ROLE_MESS-ADMIN') ?
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -127,7 +120,7 @@ export default function Header() {
             <TooltipContent side="right">Mess Admin</TooltipContent>
           </Tooltip>
         </TooltipProvider>:null}
-        {user?.roles.find((role:any)=>role=='ROLE_ADMIN')==='ROLE_ADMIN' ?
+        {user?.roles?.includes('ROLE_ADMIN') ?
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -141,7 +134,7 @@ export default function Header() {
             </TooltipTrigger>
             <TooltipContent side="right">Hostel Admin</TooltipContent>
           </Tooltip>
-          {user?.roles.find((role:any)=>role=='ROLE_ADMIN')==='ROLE_ADMIN' ?
+          {user?.roles?.includes('ROLE_ADMIN') ?
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -157,7 +150,7 @@ export default function Header() {
           </Tooltip>
           </TooltipProvider>:null}
         </TooltipProvider>:null}
-        {user?.roles.find((role:any)=>role=='ROLE_CLEAN-ADMIN')==='ROLE_CLEAN-ADMIN'?
+        {user?.roles?.includes('ROLE_CLEAN-ADMIN') ?
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>

@@ -22,7 +22,6 @@ import { Input } from "@/Components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/Components/ui/tabs";
 import { useState } from "react";
 import { ProfileAvatar } from "@/Components/hostel-admin/ProfileAvatar";
-import RoomsList from "@/Components/hostel-admin/RoomsList";
 import List from "@/Components/clean-admin/List";
 
 export default function Dashboard() {

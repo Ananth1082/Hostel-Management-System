@@ -29,7 +29,7 @@ const MAINTENANCE_CATEGORIES = [
   "Plumbing",
   "Furniture",
   "Cleaning",
-  "Internet",
+  "Wi-Fi",
   "Other",
 ];
 const MAINTENANCE_STATUSES = ["Open", "In Progress", "Resolved", "Cancelled"];

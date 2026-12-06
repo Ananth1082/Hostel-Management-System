@@ -10,6 +10,7 @@
  *   "Single-AC"       <-> "Single_AC"
  *   "End of Semester" <-> "End_of_Semester"
  *   "In Progress"     <-> "In_Progress"
+ *   "Wi-Fi"           <-> "Wi_Fi"
  *
  * Every other enum (bed status, booking status, meals, days, mess type) is
  * identifier-safe, so its values pass through untouched and need no mapping.
@@ -33,6 +34,15 @@ const LEAVE_TYPE_TO_PRISMA = {
   Others: "Others",
 };
 
+const MAINTENANCE_CATEGORY_TO_PRISMA = {
+  Electrical: "Electrical",
+  Plumbing: "Plumbing",
+  Furniture: "Furniture",
+  Cleaning: "Cleaning",
+  "Wi-Fi": "Wi_Fi",
+  Other: "Other",
+};
+
 const MAINTENANCE_STATUS_TO_PRISMA = {
   Open: "Open",
   "In Progress": "In_Progress",
@@ -47,6 +57,7 @@ function invert(map) {
 const ROOM_TYPE_TO_API = invert(ROOM_TYPE_TO_PRISMA);
 const LEAVE_TYPE_TO_API = invert(LEAVE_TYPE_TO_PRISMA);
 const MAINTENANCE_STATUS_TO_API = invert(MAINTENANCE_STATUS_TO_PRISMA);
+const MAINTENANCE_CATEGORY_TO_API = invert(MAINTENANCE_CATEGORY_TO_PRISMA);
 
 /** "Single-AC" -> "Single_AC". Returns undefined for an unknown value. */
 function roomTypeToPrisma(value) {
@@ -72,6 +83,18 @@ function leaveTypeToApi(value) {
   return LEAVE_TYPE_TO_API[value] || value;
 }
 
+/** "Wi-Fi" -> "Wi_Fi". undefined for an unknown value. */
+function maintenanceCategoryToPrisma(value) {
+  if (value === null || value === undefined) return undefined;
+  return MAINTENANCE_CATEGORY_TO_PRISMA[value];
+}
+
+/** "Wi_Fi" -> "Wi-Fi". Unknown values pass through. */
+function maintenanceCategoryToApi(value) {
+  if (value === null || value === undefined) return value;
+  return MAINTENANCE_CATEGORY_TO_API[value] || value;
+}
+
 /** "In Progress" -> "In_Progress". undefined for an unknown value. */
 function maintenanceStatusToPrisma(value) {
   if (value === null || value === undefined) return undefined;
@@ -91,4 +114,6 @@ module.exports = {
   leaveTypeToApi,
   maintenanceStatusToPrisma,
   maintenanceStatusToApi,
+  maintenanceCategoryToPrisma,
+  maintenanceCategoryToApi,
 };

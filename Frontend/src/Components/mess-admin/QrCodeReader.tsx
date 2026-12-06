@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 
 // Styles
 import "./QrStyles.css";
@@ -9,12 +9,11 @@ import QrFrame from "./qr-frame.svg";
 import { Toaster, toast } from "sonner";
 import { Label } from "../ui/label";
 import { Input } from "../ui/input";
-import { format } from "path";
 
 interface RequestData {
-  couponCode?: String;
-  date: String;
-  meal: String;
+  couponCode?: string;
+  date: string;
+  meal: string;
 }
 
 const QrReader = () => {
@@ -23,9 +22,9 @@ const QrReader = () => {
   const videoEl = useRef<HTMLVideoElement>(null);
   const qrBoxEl = useRef<HTMLDivElement>(null);
   const [qrOn, setQrOn] = useState<boolean>(true);
-  const [msg, setMsg] = useState<String>("");
+  const [msg, setMsg] = useState("");
   const [formData, setFormData] = useState({ date: "", meal: "" });
-  const handleChange = (e: any) => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prevState) => ({
       ...prevState,
@@ -36,21 +35,21 @@ const QrReader = () => {
   const [scannedResult, setScannedResult] = useState<string | undefined>("");
 
   // Success
-  const onScanSuccess = (result: QrScanner.ScanResult) => {
+  const onScanSuccess = useCallback((result: QrScanner.ScanResult) => {
     // 🖨 Print the "result" to browser console.
     console.log(result);
     // ✅ Handle success.
     // 😎 You can do whatever you want with the scanned result.
     setScannedResult(result?.data);
-  };
+  }, []);
 
   // Fail
-  const onScanFail = (err: string | Error) => {
+  const onScanFail = useCallback((err: string | Error) => {
     // 🖨 Print the "err" to browser console.
     console.log(err);
-  };
+  }, []);
 
-  const sendData = () => {
+  const sendData = useCallback(() => {
     const reqData: RequestData = {
       couponCode: scannedResult,
       date: formData.date,
@@ -104,12 +103,13 @@ const QrReader = () => {
       .then((data) => {
         console.log("Success:", data);
       });
-  };
+  }, [formData.date, formData.meal, scannedResult]);
 
   useEffect(() => {
-    if (videoEl?.current && !scanner.current) {
+      const video = videoEl.current;
+      if (video && !scanner.current) {
       // 👉 Instantiate the QR Scanner
-      scanner.current = new QrScanner(videoEl?.current, onScanSuccess, {
+      scanner.current = new QrScanner(video, onScanSuccess, {
         onDecodeError: onScanFail,
         // 📷 This is the camera facing mode. In mobile devices, "environment" means back camera and "user" means front camera.
         preferredCamera: "environment",
@@ -125,19 +125,16 @@ const QrReader = () => {
       scanner?.current
         ?.start()
         .then(() => setQrOn(true))
-        .catch((err) => {
-          if (err) setQrOn(false);
+        .catch((error: unknown) => {
+          console.error("Could not start QR scanner:", error);
+          setQrOn(false);
         });
     }
 
-    // 🧹 Clean up on unmount.
-    // 🚨 This removes the QR Scanner from rendering and using camera when it is closed or removed from the UI.
     return () => {
-      if (!videoEl?.current) {
-        scanner?.current?.stop();
-      }
+      scanner.current?.stop();
     };
-  }, []);
+  }, [onScanFail, onScanSuccess]);
 
   // ❌ If "camera" is not allowed in browser permissions, show an alert.
   useEffect(() => {
@@ -151,7 +148,7 @@ const QrReader = () => {
     if (scannedResult) {
       sendData();
     }
-  }, [scannedResult]);
+  }, [scannedResult, sendData]);
 
   return (
     <>

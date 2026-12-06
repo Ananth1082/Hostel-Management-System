@@ -5,16 +5,6 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Toaster, toast } from "sonner";
 
-type AuthUser = {
-  id: string;
-  username: string;
-  email: string;
-  roles?: string[];
-  accessToken?: string;
-};
-
-let user: AuthUser;
-
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -58,12 +48,14 @@ function Login() {
         throw new Error(data?.message || "Invalid username or password.");
       }
 
-      user = data;
       localStorage.setItem("user", JSON.stringify(data));
       toast.success("Login was successful");
       navigate("/user/dashboard");
-    } catch (error: any) {
-      const msg = error?.message || "Username or password entered was incorrect.";
+    } catch (error: unknown) {
+      const msg =
+        error instanceof Error
+          ? error.message
+          : "Username or password entered was incorrect.";
       setErrorMessage(msg);
       toast.warning("Sign in failed", {
         description: msg,
@@ -144,4 +136,4 @@ function Login() {
   );
 }
 
-export { Login, user };
+export { Login };

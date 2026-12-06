@@ -15,6 +15,7 @@ import {
   X,
   Building2,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import Footer from "./Components/Footer";
 import Header from "./Components/Header";
@@ -30,7 +31,10 @@ const STUDENT_NAV_ITEMS: NavItem[] = [
   { label: "Rooms", to: "/user/rooms", icon: DoorOpen },
   { label: "Book a Bed", to: "/user/book-bed", icon: BedDouble },
   { label: "My Bookings", to: "/user/bookings", icon: CalendarCheck2 },
-  { label: "Maintenance Requests", to: "/user/services", icon: Wrench },
+  // Points at the real maintenance feature. /user/services is the cleaning
+  // and laundry booking page, which this label used to lead to by mistake.
+  { label: "Maintenance Requests", to: "/user/maintenance", icon: Wrench },
+  { label: "Cleaning Services", to: "/user/services", icon: Sparkles },
   { label: "Fee Payments", to: "/user/payments", icon: CreditCard },
   { label: "Notifications", to: "/user/notifications", icon: Bell },
   { label: "Profile", to: "/user/profile", icon: User },

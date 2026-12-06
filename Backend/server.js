@@ -48,6 +48,8 @@ require("./app/routes/notification.routes")(app);
 require("./app/routes/roomservice.routes")(app);
 require("./app/routes/booking.routes")(app);
 require("./app/routes/maintenance.routes")(app);
+require("./app/routes/fee.routes")(app);
+require("./app/routes/profile.routes")(app);
 require("./app/routes/admin.routes")(app);
 
 const PORT = process.env.PORT || 8080;

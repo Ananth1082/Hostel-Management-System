@@ -69,7 +69,6 @@ export default function CouponsList() {
       .then((response) => response.json())
       .then((data) => setUserscoupon(data.coupons))
       .catch((error) => console.error("Error:", error));
-    console.log(users_coupon);
   }, []);
   const renderUsersAndCoupons = () => {
     let filtered_users_coupon;

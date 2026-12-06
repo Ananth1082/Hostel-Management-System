@@ -2,7 +2,17 @@ import { Badge } from "@/Components/ui/badge";
 import { TableRow, TableCell } from "../ui/table";
 import { formatDate } from "date-fns";
 
-export default function Notification(props: any) {
+interface NotificationProps {
+  id: number;
+  senderName: string;
+  senderEmail: string;
+  title: string;
+  createdAt: Date | string;
+  isRead: boolean;
+  handleClick: (id: number) => void;
+}
+
+export default function Notification(props: NotificationProps) {
   return (
     <TableRow className="bg-accent cursor-pointer" onClick={()=>{props.handleClick(props.id)}}>
       <TableCell>
@@ -17,7 +27,7 @@ export default function Notification(props: any) {
           : props.title}
       </TableCell>
       <TableCell className="hidden sm:table-cell">
-        {formatDate(props.createdAt, "LLL dd y")}
+        {formatDate(new Date(props.createdAt), "LLL dd y")}
       </TableCell>
       <TableCell className="hidden sm:table-cell">
         <Badge className="text-xs" variant="secondary">

@@ -18,31 +18,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/Components/ui/table";
-import { useNavigate } from "react-router-dom";
 import ViewsTest from "./ViewsTest";
 
 export default function Dashboard() {
-  ViewsTest();
-  const navigate = useNavigate();
-  // get user item from local storage
-  let user: any;
-  //convert user to object
-
-  //Route Gaurd
-  // useEffect(() => {
-  //   if (user) {
-  //     user = JSON.parse(sessionStorage.getItem("user") || "{}");
-  //     console.log(user);
-  //     if (!testUser(user.accessToken)) {
-  //       navigate("/404");
-  //     }
-  //   }else {
-  //     navigate("/404");
-  //   }
-  // }, []);
+  const userString = localStorage.getItem("user");
+  const user = userString
+    ? (JSON.parse(userString) as { username?: string })
+    : null;
 
   return (
     <div className="flex min-h-screen w-full flex-col">
+      <ViewsTest />
       {/* <header className="sticky top-0 flex h-16 items-center gap-4 border-b bg-background px-4 md:px-6">
         <nav className="hidden flex-col gap-6 text-lg font-medium md:flex md:flex-row md:items-center md:gap-5 md:text-sm lg:gap-6">
           <a

@@ -34,7 +34,7 @@ export default function MealsCalendar({
         }
       })
       .catch((err) => console.log(err));
-  }, []);
+  }, [user.id]);
   const releaseCoupon = async () => {
     const startDate = date?.from ? format(date.from, "y-MM-dd") : null;
     const endDate = date?.to ? format(date.to, "y-MM-dd") : null;

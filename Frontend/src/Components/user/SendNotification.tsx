@@ -13,6 +13,7 @@ import { Label } from "@/Components/ui/label";
 import { Textarea } from "../ui/textarea";
 import { useState } from "react";
 import { Toaster, toast } from "sonner";
+import type { ChangeEvent } from "react";
 
 export function SendNotification() {
   const userId = "NNM22CS001";
@@ -21,17 +22,21 @@ export function SendNotification() {
     title: "",
     message: "",
   });
-  function handleChange(e: any) {
+  function handleChange(
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) {
     setFormData({ ...formData, [e.target.id]: e.target.value });
   }
   function sendNotification() {
-    if (!formData.recipientId || !formData.title || !formData.message)
+    if (!formData.recipientId || !formData.title || !formData.message) {
       toast.warning("Please fill all the fields", {
         action: {
           label: "Close",
           onClick: () => console.log("Done"),
         },
       });
+      return;
+    }
     fetch(`http://localhost:8080/notification/send`, {
       method: "POST",
       headers: {
@@ -57,7 +62,8 @@ export function SendNotification() {
           });
         }
       })
-      .catch((_) => {
+      .catch((error: unknown) => {
+        console.error(error);
         toast.warning("An error occured", {
           action: {
             label: "Close",

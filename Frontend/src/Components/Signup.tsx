@@ -1,15 +1,10 @@
 import { Button } from "@/Components/ui/button";
 import { Input } from "@/Components/ui/input";
 import { Label } from "@/Components/ui/label";
-import { useState } from "react";
+import { ChangeEvent, FormEvent, useState } from "react";
 
 import { Link, useNavigate } from "react-router-dom";
-let user:User
-
-type User={
-  username:string,
-  password:string
-}
+import { Toaster, toast } from "sonner";
 function Signup() {
   const [formData, setFormData] = useState({
     usn:"",
@@ -18,19 +13,17 @@ function Signup() {
     password: "",
   });
   const navigate = useNavigate()
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("")
-  const handleChange = (e: any) => {
+  const [statusMessage, setStatusMessage] = useState("");
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prevState) => ({
       ...prevState,
       [name]: value,
     }));
   };
-  const handleSignup = async (e: any) => {
+  const handleSignup = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    console.log(formData);
-    console.log(JSON.stringify(formData));
+    setStatusMessage("");
 
     try {
       const response = await fetch("http://localhost:8080/api/auth/signup", {
@@ -42,21 +35,18 @@ function Signup() {
       });
 
       if (!response.ok) {
-        setMessage("Signup Failed");
         const errorMessage = await response.text();
         throw new Error(errorMessage);
       }
 
-      // Login successful, handle the response (e.g., store authentication token)
-      setMessage("Signup Successful");
-      user = await response.json();
-      console.log(user);
+      setStatusMessage("Signup successful");
+      toast.success("Signup successful");
       navigate("/auth/signin");
-
-
-    } catch (error: any) {
-      setMessage("Login Failed");
-      setError(error.message);
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Signup failed";
+      setStatusMessage(message);
+      toast.error("Signup failed", { description: message });
     }
   };
 
@@ -69,8 +59,9 @@ function Signup() {
             <p className="text-balance text-muted-foreground">
               Enter your email below to create your account
             </p>
+            {statusMessage && <p role="status">{statusMessage}</p>}
           </div>
-          <div className="grid gap-4">
+          <form className="grid gap-4" onSubmit={handleSignup}>
           <div className="grid gap-2">
               <Label htmlFor="USN">USN</Label>
               <Input
@@ -117,13 +108,13 @@ function Signup() {
                 required
               />
             </div>
-            <Button className="w-full" type="submit" onClick={handleSignup}>
+            <Button className="w-full" type="submit">
               Sign up
             </Button>
             <Button variant="outline" className="w-full">
               Sign up with Google
             </Button>
-          </div>
+          </form>
           <div className="mt-4 text-center text-sm">
              Have an account?{" "}
              <Link to='/auth/signin' className="underline">
@@ -134,8 +125,8 @@ function Signup() {
       </div>
 
       <div className="hidden bg-muted lg:block"></div>
-
+      <Toaster position="top-center" />
     </div>
   );
 }
-export {Signup,user}
+export { Signup };

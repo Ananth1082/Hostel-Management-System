@@ -15,6 +15,11 @@ import UserRooms from "./Pages/student/Room";
 import BookBed from "./Pages/student/BookBed";
 import UserDashboard from "./Pages/admin/hostel-admin/user_dashboard";
 import AdminManagement from "./Pages/admin/hostel-admin/AdminManagement";
+import MaintenanceRequests from "./Pages/student/MaintenanceRequests";
+import FeePayments from "./Pages/student/FeePayments";
+import MyBookings from "./Pages/student/MyBookings";
+import Notifications from "./Pages/student/Notifications";
+import Profile from "./Pages/student/Profile";
 
 function App() {
   return (
@@ -34,6 +39,13 @@ function App() {
             <Route path="book-bed" element={<BookBed />} />
             <Route path="meals" element={<Meals />} />
             <Route path="services" element={<Services />} />
+            <Route path="maintenance" element={<MaintenanceRequests />} />
+            {/* The sidebar has always linked "Fee Payments" here; this
+                gives the link a page instead of a blank screen. */}
+            <Route path="payments" element={<FeePayments />} />
+            <Route path="bookings" element={<MyBookings />} />
+            <Route path="notifications" element={<Notifications />} />
+            <Route path="profile" element={<Profile />} />
           </Route>
           <Route path="/mess-admin">
             <Route path="dashboard" element={<CouponsList />} />

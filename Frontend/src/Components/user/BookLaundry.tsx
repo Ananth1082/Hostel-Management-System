@@ -15,7 +15,17 @@ import P from "../Typography/P";
 import { Toaster, toast } from "sonner";
 import { useState } from "react";
 
-export function BookLaundry({ setTimer }: { setTimer: any }) {
+interface TimerValue {
+  hours: number;
+  minutes: number;
+  seconds: number;
+}
+
+export function BookLaundry({
+  setTimer,
+}: {
+  setTimer: (time: TimerValue) => void;
+}) {
   const [time, setTime] = useState({ hours: 0, minutes: 0, seconds: 0 });
   function handleClick() {
     setTimer(time);

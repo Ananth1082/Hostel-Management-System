@@ -30,7 +30,7 @@ export default function MealsGreetingCard() {
         }
       })
       .catch((err) => console.log(err));
-  }, []);
+  }, [user.id]);
   return (
     <div className="flex w-[70%] m-auto mt-4 gap-12">
       <Card>

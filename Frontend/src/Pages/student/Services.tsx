@@ -27,7 +27,7 @@ import {
 import { Progress } from "@/Components/ui/progress";
 import { Sheet, SheetContent, SheetTrigger } from "@/Components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/Components/ui/tabs";
-import { useState } from "react";
+import { ChangeEvent, useState } from "react";
 import { BookLaundry } from "@/Components/user/BookLaundry";
 import Timer from "@/Components/user/Timer";
 import { Input } from "@/Components/ui/input";
@@ -45,7 +45,7 @@ export function Services() {
     date: "",
   });
 
-  function handleChange(e: any) {
+  function handleChange(e: ChangeEvent<HTMLInputElement>) {
     const { name, value } = e.target;
     setFormData((prevState) => ({
       ...prevState,
@@ -152,7 +152,7 @@ export function Services() {
                   <div className="text-xs text-muted-foreground"></div>
                 </CardContent>
                 <CardFooter className="grid place-content-center">
-                  {progress > 100 ? (
+                  {progress < 100 ? (
                     <Progress value={progress} aria-label="25% increase" />
                   ) : (
                     <div className="bg-black text-white rounded-xl px-4 py-1">

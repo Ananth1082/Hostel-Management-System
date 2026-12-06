@@ -79,7 +79,6 @@ export default function Dashboard() {
       .then((response) => response.json())
       .then((data) => setUsers(data.users))
       .catch((error) => console.error("Error:", error));
-    console.log(users);
   }, []);
   return (
     <div className="flex min-h-screen flex-col bg-muted/40 ml-14 w-[90%]">

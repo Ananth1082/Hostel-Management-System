@@ -7,11 +7,7 @@ import {
 } from "@/Components/ui/dropdown-menu";
 import {
   Copy,
-  Truck,
   MoreVertical,
-  CreditCard,
-  ChevronLeft,
-  ChevronRight,
   Check,
 } from "lucide-react";
 import { Button } from "@/Components/ui/button";
@@ -28,7 +24,16 @@ import P from "../Typography/P";
 import { formatDate } from "date-fns";
 import { useState } from "react";
 
-export default function NotificationInfo(props: any) {
+interface NotificationInfoProps {
+  id: number;
+  title: string;
+  createdAt: Date | string;
+  isRead: boolean;
+  senderName: string;
+  content: string;
+}
+
+export default function NotificationInfo(props: NotificationInfoProps) {
   const [isRead, setIsRead] = useState<boolean>(props.isRead);
   const [isDeleted, setIsDeleted] = useState<boolean>(false);
   function markNotification(id: number) {
@@ -45,7 +50,7 @@ export default function NotificationInfo(props: any) {
       .then((response) => response.json())
       .then((data) => {
         console.log(data);
-        setIsDeleted(()=>true);
+        setIsDeleted(true);
       })
       .catch((err) => console.log(err));
   }
@@ -66,11 +71,11 @@ export default function NotificationInfo(props: any) {
             </Button>
           </CardTitle>
           <CardDescription>
-            Date: {formatDate(props.createdAt, "LLL dd y")}
+            Date: {formatDate(new Date(props.createdAt), "LLL dd y")}
           </CardDescription>
         </div>
         <div className="ml-auto flex items-center gap-1">
-          {!props.isRead ? (
+          {!isRead ? (
             <Button
               size="sm"
               variant="outline"

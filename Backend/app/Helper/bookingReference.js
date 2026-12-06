@@ -61,4 +61,4 @@ async function nextMaintenanceReference(client) {
   return nextAfter(rows, prefix, 4);
 }
 
-module.exports = { nextBookingReference, nextMaintenanceReference };
+module.exports = { nextBookingReference, nextMaintenanceReference, nextAfter };

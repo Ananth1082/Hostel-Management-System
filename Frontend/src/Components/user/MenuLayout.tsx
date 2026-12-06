@@ -10,7 +10,7 @@ export default function MenuLayout() {
 
   useEffect(() => {
     const fetchMenuItems = async () => {
-      let menuItemForTheDay: Menu[] = [];
+      const menuItemForTheDay: Menu[] = [];
       try {
         const breakfastResponse = await fetch(
           "http://localhost:8080/menu-item",

@@ -70,8 +70,8 @@ export default function UpdateRoomDialog({ roomId }: { roomId: number }) {
           onClick: () => console.log("Done"),
         },
       });
-    } catch (error: any) {
-      console.log(error.message);
+    } catch (error: unknown) {
+      console.error(error instanceof Error ? error.message : error);
       toast.warning("Incorrect details", {
         description: "Username or password entered was incorrect",
         action: {
@@ -138,8 +138,8 @@ export default function UpdateRoomDialog({ roomId }: { roomId: number }) {
           onClick: () => console.log("Done"),
         },
       });
-    } catch (error: any) {
-      console.log(error.message);
+    } catch (error: unknown) {
+      console.error(error instanceof Error ? error.message : error);
       toast.warning("Incorrect details", {
         description: "Enter correct USN or room number",
         action: {

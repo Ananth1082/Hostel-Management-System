@@ -12,6 +12,7 @@ const { generateBookings } = require("./bookings");
 const {
   generateMaintenanceRequests,
 } = require("./maintenance");
+const { generateFees } = require("./fees");
 
 /**
  * Seed data for local development.
@@ -180,6 +181,7 @@ exports.init = async () => {
   await generateBeds();
   await generateBookings();
   await generateMaintenanceRequests();
+  await generateFees();
   await generateMenu();
   await generateNotification();
 };

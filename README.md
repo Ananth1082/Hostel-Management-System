@@ -21,6 +21,12 @@ cd backend && npm i
 cd frontend && npm i
 ```
 
+The backend requires PostgreSQL to be running and the configured database to
+exist before starting the server. It defaults to `localhost`, user `postgres`,
+an empty password, and database `Hostel Management System`. Override these
+values in `Backend/.env` with `DB_HOST`, `DB_USER`, `DB_PASSWORD`, and
+`DB_NAME` when your local PostgreSQL setup differs.
+
 3. To run the server
 ```sh
 cd backend
