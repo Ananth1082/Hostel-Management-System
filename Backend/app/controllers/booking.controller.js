@@ -42,7 +42,12 @@ function loadFormattedBooking(id) {
 // GET /room/beds/:roomId - the bed grid for the Bed Booking screen
 exports.getBedsForRoom = async (req, res) => {
   try {
-    const roomId = Number(req.params.roomId || req.body.roomId);
+    // Number("abc") is NaN, and NaN reaching Prisma throws rather than
+    // missing, which turned a bad URL into a 500.
+    const roomId = Number(req.params.roomId ?? req.body.roomId);
+    if (!Number.isInteger(roomId)) {
+      return res.status(404).json({ error: "Room not found" });
+    }
 
     const room = await prisma.room.findUnique({ where: { id: roomId } });
     if (!room) {

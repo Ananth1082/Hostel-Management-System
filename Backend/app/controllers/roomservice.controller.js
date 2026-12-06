@@ -32,7 +32,9 @@ exports.getAllRoomServices = async (req, res) => {
       orderBy: [{ date: "desc" }, { id: "desc" }],
     });
 
-    res.status(201).json({
+    // 200, not 201: a read creates nothing. Callers use res.ok, which
+    // covers both, so this changes nothing for them.
+    res.status(200).json({
       message: "Room services retrieved successfully",
       roomServices: roomServices.map(formatRoomService),
     });
