@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   BedDouble,
@@ -63,7 +63,7 @@ export default function BookBed() {
     message: string;
   } | null>(null);
 
-  const fetchRooms = async () => {
+  const fetchRooms = useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch(`${API_BASE_URL}/room`);
@@ -95,10 +95,12 @@ export default function BookBed() {
 
       if (preselectedRoomId) {
         setSelectedRoomId(String(preselectedRoomId));
-      } else if (!selectedRoomId && normalized.length > 0) {
+      } else if (normalized.length > 0) {
         const firstOpen =
           normalized.find((r) => (r.availableBeds ?? 0) > 0) || normalized[0];
-        setSelectedRoomId(String(firstOpen.id));
+        setSelectedRoomId((currentRoomId) =>
+          currentRoomId || String(firstOpen.id)
+        );
       }
     } catch (err) {
       setFeedback({
@@ -111,11 +113,11 @@ export default function BookBed() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [preselectedRoomId]);
 
   useEffect(() => {
     fetchRooms();
-  }, []);
+  }, [fetchRooms]);
 
   const blockOptions = useMemo(() => {
     return Array.from(new Set(rooms.map((r) => r.block).filter(Boolean))).sort();
@@ -149,7 +151,7 @@ export default function BookBed() {
     } else {
       setSelectedBedNumber(null);
     }
-  }, [activeRoom?.id]);
+  }, [activeRoom]);
 
   const handleConfirmBooking = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,6 +190,9 @@ export default function BookBed() {
         body: JSON.stringify({
           roomId: Number(activeRoom.id),
           userId: studentId.trim(),
+          bedNumber: selectedBedNumber,
+          academicYear,
+          semester,
         }),
       });
 

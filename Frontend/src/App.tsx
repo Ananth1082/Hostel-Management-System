@@ -14,6 +14,7 @@ import ServiceList from "./Pages/admin/clean-admin/serviceList";
 import UserRooms from "./Pages/student/Room";
 import BookBed from "./Pages/student/BookBed";
 import UserDashboard from "./Pages/admin/hostel-admin/user_dashboard";
+import AdminManagement from "./Pages/admin/hostel-admin/AdminManagement";
 
 function App() {
   return (
@@ -43,6 +44,7 @@ function App() {
           <Route path="/hostel-admin">
             <Route path="dashboard" element={<UserDashboard />} />
             <Route path="rooms" element={<Rooms />} />
+            <Route path="management" element={<AdminManagement />} />
           </Route>
         </Routes>
       </Layout>

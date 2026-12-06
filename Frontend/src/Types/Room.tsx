@@ -1,17 +1,19 @@
 interface Room {
   id: number;
-  block: "1";
-  type: "Double-AC";
-  capacity: 2;
-  userId: null;
+  block: string;
+  type: "Single-AC" | "Double-AC" | "Single-Non-Ac" | "Double-Non-Ac";
+  capacity: number;
   inmates: Inmate[];
+  // Computed by the backend from room_users.
+  occupiedCount?: number;
+  availableBeds?: number;
+  status?: "Available" | "Partially occupied" | "Occupied";
 }
+
 interface Inmate {
   id: string;
   username: string;
-  room_user: {
-    userId: string;
-    roomId: Number;
-  };
+  email?: string;
 }
+
 export type { Room };

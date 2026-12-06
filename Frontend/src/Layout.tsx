@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   Building2,
+  ShieldCheck,
 } from "lucide-react";
 import Footer from "./Components/Footer";
 import Header from "./Components/Header";
@@ -38,6 +39,11 @@ const STUDENT_NAV_ITEMS: NavItem[] = [
 const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", to: "/hostel-admin/dashboard", icon: LayoutDashboard },
   { label: "Rooms", to: "/hostel-admin/rooms", icon: DoorOpen },
+  {
+    label: "Admin Management",
+    to: "/hostel-admin/management",
+    icon: ShieldCheck,
+  },
   { label: "Mess Coupons", to: "/mess-admin/dashboard", icon: CreditCard },
   { label: "Cleaning Requests", to: "/clean-admin/dashboard", icon: Wrench },
 ];
